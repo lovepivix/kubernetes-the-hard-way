@@ -57,18 +57,20 @@ sudo virsh net-start default 2>/dev/null || true
 
 ```bash
 # 创建全部 4 台（含 jumpbox，默认 root 密码 kthw1234）
-sudo bash create-kthw-vms.sh
+sudo INCLUDE_JUMPBOX=1 bash create-kthw-vms.sh
 
-# 如需自定义 root 密码
-ROOT_PASS="your-password" sudo -E bash create-kthw-vms.sh
+# 如需自定义 root 密码（把环境变量写在 sudo 后面，避免被 sudo 清除）
+sudo ROOT_PASS="your-password" bash create-kthw-vms.sh
 
 # 若只创建 3 台集群节点（不含 jumpbox）
-INCLUDE_JUMPBOX=0 sudo -E bash create-kthw-vms.sh
+sudo INCLUDE_JUMPBOX=0 bash create-kthw-vms.sh
 ```
 
 等待约 20~30 秒完成 `cloud-init` 后，登录 `jumpbox` 开始实验：
 
 ```bash
+sudo virsh console server #查看虚拟机运行情况
+sudo virsh net-dhcp-leases default
 ssh root@192.168.122.10
 ```
 

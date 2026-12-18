@@ -18,6 +18,7 @@ BASE_IMG="${IMG_DIR}/debian-12-generic-${ARCH}.qcow2"
 IMG_URL="https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-generic-${ARCH}.qcow2"
 
 mkdir -p "${IMG_DIR}" "${CI_BASE}"
+restorecon "${IMG_DIR}" >/dev/null 2>&1 || true
 
 # 1. 下载 Debian 12 官方完整内核云镜像（支持 IPv6）
 if [[ ! -f "${BASE_IMG}" ]]; then
@@ -25,12 +26,23 @@ if [[ ! -f "${BASE_IMG}" ]]; then
   wget --show-progress -O "${BASE_IMG}.tmp" "${IMG_URL}"
   mv "${BASE_IMG}.tmp" "${BASE_IMG}"
   chmod 644 "${BASE_IMG}"
+  restorecon -F "${BASE_IMG}" >/dev/null 2>&1 || true
 fi
 
-# 自动读取当前用户（或 root）的 SSH 公钥，方便宿主机免密登录各 VM
+# 自动读取当前用户（含 sudo 原用户）或 root 的 SSH 公钥，方便宿主机免密登录各 VM
 HOST_PUBKEY=""
-for key in "${HOME}/.ssh/id_ed25519.pub" "${HOME}/.ssh/id_rsa.pub" /root/.ssh/id_ed25519.pub /root/.ssh/id_rsa.pub; do
-  if [[ -f "${key}" ]]; then
+SUDO_HOME=""
+if [[ -n "${SUDO_USER:-}" ]]; then
+  SUDO_HOME="$(getent passwd "${SUDO_USER}" | cut -d: -f6)"
+fi
+for key in \
+  "${SUDO_HOME:+${SUDO_HOME}/.ssh/id_ed25519.pub}" \
+  "${SUDO_HOME:+${SUDO_HOME}/.ssh/id_rsa.pub}" \
+  "${HOME}/.ssh/id_ed25519.pub" \
+  "${HOME}/.ssh/id_rsa.pub" \
+  /root/.ssh/id_ed25519.pub \
+  /root/.ssh/id_rsa.pub; do
+  if [[ -n "${key}" && -f "${key}" ]]; then
     HOST_PUBKEY="$(cat "${key}")"
     break
   fi
@@ -87,7 +99,7 @@ chpasswd:
   list: |
     root:${ROOT_PASS}
 write_files:
-  - path: /etc/ssh/sshd_config.d/99-kthw.conf
+  - path: /etc/ssh/sshd_config.d/01-kthw.conf
     content: |
       PermitRootLogin yes
       PasswordAuthentication yes
@@ -99,13 +111,14 @@ EOF
     cat >> "${CI_DIR}/user-data" <<EOF
 users:
   - name: root
+    lock_passwd: false
     ssh_authorized_keys:
       - ${HOST_PUBKEY}
 EOF
   fi
 
-  # 修复 SELinux 标签
-  restorecon -RF "${IMG_DIR}" >/dev/null 2>&1 || true
+  # 仅修复当前新建磁盘的 SELinux 标签（切勿对整个 IMG_DIR 递归 restorecon，否则会破坏已启动 VM 的动态 MCS 标签）
+  restorecon -F "${VM_DISK}" >/dev/null 2>&1 || true
 
   # 创建并启动虚拟机
   virt-install \
