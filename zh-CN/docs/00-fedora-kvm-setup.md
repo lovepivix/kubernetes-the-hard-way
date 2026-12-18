@@ -126,3 +126,4 @@ sudo bash cleanup-kthw-vms.sh
 ---
 
 下一步：[前置条件](01-prerequisites.md) 或直接开始 [配置跳板机（Jumpbox）](02-jumpbox.md)
+实际地址注意机器连通性探查：尤其内网

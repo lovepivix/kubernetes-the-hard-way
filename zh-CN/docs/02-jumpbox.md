@@ -12,14 +12,26 @@ ssh root@jumpbox
 
 所有命令都将以 `root` 用户身份运行。这样做是为了方便操作，并减少完成全部配置所需的命令数量。
 
+> **提示**：如果你直接使用 Fedora 宿主机或个人工作站作为 `jumpbox`（非 `root` 用户），可以先执行 `sudo -i` 切换到 `root`，或在需要管理员权限的命令（安装软件包、复制 `kubectl` 到 `/usr/local/bin/`）前加上 `sudo`。
+
 ### 安装命令行工具
 
 现在你已经以 `root` 用户身份登录到 `jumpbox` 机器上，接下来将安装本教程中用于执行各项任务的命令行工具。
+
+**Debian：**
 
 ```bash
 {
   apt-get update
   apt-get -y install wget curl vim openssl git
+}
+```
+
+**Fedora：**
+
+```bash
+{
+  dnf install -y wget curl vim openssl git
 }
 ```
 
@@ -54,11 +66,26 @@ pwd
 
 根据你的硬件架构，需要下载的二进制文件列在 `downloads-amd64.txt` 或 `downloads-arm64.txt` 文件中，你可以使用 `cat` 命令查看：
 
+**Debian：**
+
 ```bash
 cat downloads-$(dpkg --print-architecture).txt
 ```
 
+**Fedora：**
+
+Fedora 默认没有 `dpkg` 命令，可以通过 `uname -m` 映射出对应的架构名称（`x86_64` 对应 `amd64`，`aarch64` 对应 `arm64`）：
+
+```bash
+{
+  ARCH=$(uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
+  cat downloads-${ARCH}.txt
+}
+```
+
 使用 `wget` 命令将二进制文件下载到名为 `downloads` 的目录中：
+
+**Debian：**
 
 ```bash
 wget -q --show-progress \
@@ -66,6 +93,19 @@ wget -q --show-progress \
   --timestamping \
   -P downloads \
   -i downloads-$(dpkg --print-architecture).txt
+```
+
+**Fedora：**
+
+```bash
+{
+  ARCH=$(uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
+  wget -q --show-progress \
+    --https-only \
+    --timestamping \
+    -P downloads \
+    -i downloads-${ARCH}.txt
+}
 ```
 
 根据你的网络速度，下载超过 `500` MB 的二进制文件可能需要一些时间。下载完成后，可以使用 `ls` 命令列出它们：
@@ -76,9 +116,37 @@ ls -oh downloads
 
 从发布压缩包中解压各组件二进制文件，并将其整理到 `downloads` 目录下。
 
+**Debian：**
+
 ```bash
 {
   ARCH=$(dpkg --print-architecture)
+  mkdir -p downloads/{client,cni-plugins,controller,worker}
+  tar -xvf downloads/crictl-v1.32.0-linux-${ARCH}.tar.gz \
+    -C downloads/worker/
+  tar -xvf downloads/containerd-2.1.0-beta.0-linux-${ARCH}.tar.gz \
+    --strip-components 1 \
+    -C downloads/worker/
+  tar -xvf downloads/cni-plugins-linux-${ARCH}-v1.6.2.tgz \
+    -C downloads/cni-plugins/
+  tar -xvf downloads/etcd-v3.6.0-rc.3-linux-${ARCH}.tar.gz \
+    -C downloads/ \
+    --strip-components 1 \
+    etcd-v3.6.0-rc.3-linux-${ARCH}/etcdctl \
+    etcd-v3.6.0-rc.3-linux-${ARCH}/etcd
+  mv downloads/{etcdctl,kubectl} downloads/client/
+  mv downloads/{etcd,kube-apiserver,kube-controller-manager,kube-scheduler} \
+    downloads/controller/
+  mv downloads/{kubelet,kube-proxy} downloads/worker/
+  mv downloads/runc.${ARCH} downloads/worker/runc
+}
+```
+
+**Fedora：**
+
+```bash
+{
+  ARCH=$(uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
   mkdir -p downloads/{client,cni-plugins,controller,worker}
   tar -xvf downloads/crictl-v1.32.0-linux-${ARCH}.tar.gz \
     -C downloads/worker/

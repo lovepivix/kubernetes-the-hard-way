@@ -22,6 +22,11 @@ cat machines.txt
 XXX.XXX.XXX.XXX server.kubernetes.local server
 XXX.XXX.XXX.XXX node-0.kubernetes.local node-0 10.200.0.0/24
 XXX.XXX.XXX.XXX node-1.kubernetes.local node-1 10.200.1.0/24
+
+192.168.122.11 server.kubernetes.local server
+192.168.122.12 node-0.kubernetes.local node-0 10.200.0.0/24
+192.168.122.13 node-1.kubernetes.local node-1 10.200.1.0/24
+
 ```
 
 现在轮到你创建一个 `machines.txt` 文件，填入你将用于构建 Kubernetes 集群的三台机器的详细信息。参照上面的机器数据库示例，填入你自己机器的信息。
@@ -105,7 +110,7 @@ node-1
 
 ```bash
 while read IP FQDN HOST SUBNET; do
-    CMD="sed -i 's/^127.0.1.1.*/127.0.1.1\t${FQDN} ${HOST}/' /etc/hosts"
+    CMD="sed -i 's/^127.0.0.1.*/127.0.0.1\t${FQDN} ${HOST}/' /etc/hosts"
     ssh -n root@${IP} "$CMD"
     ssh -n root@${IP} hostnamectl set-hostname ${HOST}
     ssh -n root@${IP} systemctl restart systemd-hostnamed
