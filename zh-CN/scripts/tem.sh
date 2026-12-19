@@ -1,0 +1,10 @@
+certs=(
+  "admin" "node-0" "node-1"
+  "kube-proxy" "kube-scheduler"
+  "kube-controller-manager"
+  "kube-api-server"
+  "service-accounts"
+) 
+for i in ${certs[*]}; do
+    echo "${i}\n"
+done

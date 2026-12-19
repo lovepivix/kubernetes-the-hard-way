@@ -65,6 +65,7 @@ mv etcd.service /etc/systemd/system/
 
 ```bash
 etcdctl member list
+etcdctl --endpoints=http://127.0.0.1:2379 member list -w table
 ```
 
 ```text
